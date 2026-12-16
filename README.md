@@ -11,6 +11,8 @@
 [![License](https://img.shields.io/github/license/wgzhao/hdfs)](LICENSE.txt)
 ![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-blue)
 
+English | [简体中文](README.zh-CN.md)
+
 > [!NOTE]
 > This project was originally created by Colin Marc and is now maintained by
 > [@wgzhao](https://github.com/wgzhao). The canonical repository is
