@@ -61,6 +61,7 @@ var knownCommands = []string{
 	"getfattr",
 	"setfattr",
 	"test",
+	"shim",
 	"usage",
 }
 
@@ -88,6 +89,8 @@ func completeArg(command, fragment string, position int) {
 		return
 	} else if command == "usage" {
 		fmt.Println(strings.Join(knownCommands, " "))
+	} else if command == "shim" && position == 1 {
+		fmt.Println("install uninstall status")
 	} else if !strings.HasPrefix(fragment, "-") {
 		completePath(fragment)
 	}

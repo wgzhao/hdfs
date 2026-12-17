@@ -58,15 +58,15 @@ jobs:
         run: |
           set -euo pipefail
 
-          name="gohdfs-${TAG}-${GOOS}-${GOARCH}"
+          name="hdfs-go-${TAG}-${GOOS}-${GOARCH}"
           mkdir -p "$name"
           go build -trimpath -ldflags "-X main.version=${TAG}" \
-            -o "$name/hdfs${EXT}" ./cmd/hdfs
+            -o "$name/hdfs-go${EXT}" ./cmd/hdfs-go
           cp README.md LICENSE.txt "$name/"
 
           # The bash completion script is only useful on Unix-like systems.
           if [ "$GOOS" != "windows" ]; then
-            cp cmd/hdfs/bash_completion "$name/"
+            cp cmd/hdfs-go/bash_completion "$name/"
           fi
 
           if [ "$ARCHIVE" = "zip" ]; then
@@ -77,10 +77,10 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: gohdfs-${{ matrix.goos }}-${{ matrix.goarch }}
+          name: hdfs-go-${{ matrix.goos }}-${{ matrix.goarch }}
           path: |
-            gohdfs-*.tar.gz
-            gohdfs-*.zip
+            hdfs-go-*.tar.gz
+            hdfs-go-*.zip
 
   release:
     needs: build
@@ -107,7 +107,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          for artifact in dist/gohdfs-*.tar.gz dist/gohdfs-*.zip; do
+          for artifact in dist/hdfs-go-*.tar.gz dist/hdfs-go-*.zip; do
             cosign sign-blob --yes --bundle "${artifact}.sigstore.json" "$artifact"
           done
 
@@ -117,7 +117,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          for bundle in dist/gohdfs-*.sigstore.json; do
+          for bundle in dist/hdfs-go-*.sigstore.json; do
             cosign verify-blob \
               --bundle "$bundle" \
               --certificate-identity-regexp 'https://github\.com/wgzhao/hdfs/\.github/workflows/release\.yml@refs/tags/.*' \
@@ -130,6 +130,6 @@ jobs:
         with:
           generate_release_notes: true
           files: |
-            dist/gohdfs-*.tar.gz
-            dist/gohdfs-*.zip
-            dist/gohdfs-*.sigstore.json
+            dist/hdfs-go-*.tar.gz
+            dist/hdfs-go-*.zip
+            dist/hdfs-go-*.sigstore.json

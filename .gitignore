@@ -1,7 +1,8 @@
 build
 gohdfs*
-hdfs
-!hdfs/
-hdfs-*
-hdfs.exe
+/hdfs
+/hdfs.exe
+/hdfs-go
+/hdfs-go.exe
+/hdfs-go-*
 minicluster.log

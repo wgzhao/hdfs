@@ -7,7 +7,7 @@ documentation fixes and pull requests are all welcome.
 
 When filing a bug, please include:
 
-- the HDFS for Go version (`hdfs --version` or the module version),
+- the HDFS for Go version (`hdfs-go --version` or the module version),
 - the Hadoop distribution and version (2.2.x through 3.x are supported),
 - how the client is authenticated (simple auth, Kerberos, or delegation
   token), including whether RPC/data-transfer protection is enabled,
@@ -24,12 +24,12 @@ without cgo.
 ```bash
 git clone https://github.com/wgzhao/hdfs.git
 cd hdfs
-make          # build ./hdfs
+make          # build ./hdfs-go
 make test     # build, run Go tests, then the bats CLI tests
 ```
 
 The `Makefile` and shell scripts are Unix-oriented. On Windows, use
-`go build ./cmd/hdfs` and `go test ./...` directly.
+`go build ./cmd/hdfs-go` and `go test ./...` directly.
 
 ## Tests
 
@@ -46,12 +46,12 @@ Cluster-independent tests live in `hadoopconf/` and
 go test ./hadoopconf ./internal/...
 ```
 
-CLI behavior is covered by bats scripts in `cmd/hdfs/test/`; `helper.bash`
-defines the assertion helpers and points at the locally built `./hdfs`:
+CLI behavior is covered by bats scripts in `cmd/hdfs-go/test/`; `helper.bash`
+defines the assertion helpers and points at the locally built `./hdfs-go`:
 
 ```bash
-make hdfs
-bats ./cmd/hdfs/test/ls.bats
+make hdfs-go
+bats ./cmd/hdfs-go/test/ls.bats
 ```
 
 When adding filesystem behavior, extend the end-to-end tests in the root

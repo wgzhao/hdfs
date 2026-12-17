@@ -23,4 +23,4 @@ _hdfs_complete()
     return 0
 }
 
-complete -o nospace -F _hdfs_complete hdfs
+complete -o nospace -F _hdfs_complete hdfs-go hdfs

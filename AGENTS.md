@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repository is
 
-A native Go client for HDFS. It speaks the Hadoop protobuf RPC protocol directly to the namenode and the data-transfer protocol directly to datanodes — no JVM or Hadoop install is needed at runtime. It also ships the `hdfs` command-line client.
+A native Go client for HDFS. It speaks the Hadoop protobuf RPC protocol directly to the namenode and the data-transfer protocol directly to datanodes — no JVM or Hadoop install is needed at runtime. It also ships the `hdfs-go` command-line client (with an optional `hdfs-go shim install` subcommand for creating an `hdfs` compatibility symlink).
 
 The module path is `github.com/colinmarc/hdfs/v2` (this checkout is now `wgzhao/hdfs`, the former `colinmarc/hdfs` repository transferred to the current maintainer; the old `colinmarc/hdfs` URL redirects here). Use that module path for all internal imports. The protocol is HDFS "Version 9", so it targets Hadoop 2.2.x+ and 3.x.
 
@@ -13,9 +13,9 @@ The module path is `github.com/colinmarc/hdfs/v2` (this checkout is now `wgzhao/
 Go 1.26.9+ is required (`go.mod`); CI uses the version declared there.
 
 ```bash
-make                 # same as `make hdfs`: build the ./hdfs CLI
-make test            # build CLI, run `go test -v -race -timeout 30s ./...`, then all bats CLI tests
-make release         # package gohdfs-<tag>-<os>-<arch>.tar.gz for the host platform
+make                 # same as `make hdfs-go`: build the ./hdfs-go CLI
+make test            # build CLI, run `go test -v -race -timeout 300s ./...`, then all bats CLI tests
+make release         # package hdfs-go-<tag>-<os>-<arch>.tar.gz for the host platform
 ```
 
 The library and CLI are pure Go and cross-compile without cgo; CI verifies `linux/arm64`, `darwin/amd64`, `darwin/arm64`, `windows/amd64`, and `windows/arm64`:
@@ -25,7 +25,7 @@ GOOS=windows GOARCH=amd64 go build ./...
 GOOS=darwin  GOARCH=arm64 go build ./...
 ```
 
-Note that the Makefile and shell scripts are Unix-oriented. On Windows, build directly with `go build ./cmd/hdfs` rather than `make`. The release workflow produces Linux and macOS `.tar.gz` archives and Windows `.zip` archives.
+Note that the Makefile and shell scripts are Unix-oriented. On Windows, build directly with `go build ./cmd/hdfs-go` rather than `make`. The release workflow produces Linux and macOS `.tar.gz` archives and Windows `.zip` archives.
 
 CI runs the Go + bats suite only on pull requests targeting `master` (and on manual dispatch); a paths filter skips the cluster jobs unless Go/proto/Makefile/testdata/CI files change. The release workflow triggers on `v*.*.*` tags and builds Linux/macOS `.tar.gz` and Windows `.zip` archives for amd64/arm64; manual dispatch builds artifacts without publishing them.
 
@@ -39,7 +39,7 @@ go test -race -run '^TestReadFile$' .
 go test ./hadoopconf ./internal/rpc ./internal/sasl ./internal/transfer
 
 # one bats file after building the CLI
-make hdfs && bats ./cmd/hdfs/test/ls.bats
+make hdfs-go && bats ./cmd/hdfs-go/test/ls.bats
 ```
 
 Cluster setup used by CI (Linux, requires sudo):
@@ -75,7 +75,7 @@ The code is layered; operations generally flow top → bottom:
 
 6. **`internal/protocol/*`** contains the vendored HDFS `.proto` files and generated Go code; the generated types are used directly throughout the layers above.
 
-7. **`cmd/hdfs`** is the CLI. One file per command; flags use `pborman/getopt`; clients are cached per namenode. `paths.go` handles `hdfs://host:port/path` URLs, maps relative paths to `/user/<user>`, and expands globs. `bash_completion` and the hidden `complete` command provide shell completion. Kerberos uses `KRB5_CONFIG` and a FILE `KRB5CCNAME` ccache, resolved by platform-specific `kerberos_unix.go`/`kerberos_windows.go`; non-Kerberos users come from `HADOOP_USER_NAME` or the system user.
+7. **`cmd/hdfs-go`** is the CLI. One file per command; flags use `pborman/getopt`; clients are cached per namenode. `paths.go` handles `hdfs://host:port/path` URLs, maps relative paths to `/user/<user>`, and expands globs. `bash_completion` and the hidden `complete` command provide shell completion (for both `hdfs-go` and `hdfs`). `shim.go` manages optional `hdfs` compatibility symlinks. Kerberos uses `KRB5_CONFIG` and a FILE `KRB5CCNAME` ccache, resolved by platform-specific `kerberos_unix.go`/`kerberos_windows.go`; non-Kerberos users come from `HADOOP_USER_NAME` or the system user.
 
 ### Error handling contract
 
@@ -87,5 +87,5 @@ Remote Java exceptions arrive as `*rpc.NamenodeError` (implementing the public `
 
 - Root-package tests are integration/E2E tests against a real cluster; new filesystem behavior should be tested there (following the existing `getClient`/`getClientForUser`/`getClientForSuperUser` helpers in `client_test.go`, which cache clients per username for the test process), not with mocks. `getClient` acts as `gohdfs1`; permission tests open a second client as `gohdfs2`.
 - Kerberos tests skip themselves when `/etc/krb5.conf` or the per-user ccache is unavailable.
-- CLI tests are bats scripts in `cmd/hdfs/test/`; `helper.bash` defines the assertion helpers and points at the locally built `./hdfs`. Several compare behavior against `hadoop fs` via `HADOOP_FS`.
+- CLI tests are bats scripts in `cmd/hdfs-go/test/`; `helper.bash` defines the assertion helpers and points at the locally built `./hdfs-go`. Several compare behavior against `hadoop fs` via `HADOOP_FS`.
 - Cluster-independent tests live in `hadoopconf/` and `internal/{rpc,sasl,transfer}`.

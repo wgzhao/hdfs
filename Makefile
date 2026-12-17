@@ -8,9 +8,9 @@ PROTO_MAPPING = MSecurity.proto=github.com/colinmarc/hdfs/v2/internal/protocol/h
 
 TAG ?= $(shell git describe --tag)
 ARCH = $(shell go env GOOS)-$(shell go env GOARCH)
-RELEASE_NAME = gohdfs-$(TAG)-$(ARCH)
+RELEASE_NAME = hdfs-go-$(TAG)-$(ARCH)
 
-all: hdfs
+all: hdfs-go
 
 %.pb.go: $(HADOOP_HDFS_PROTOS) $(HADOOP_COMMON_PROTOS)
 	echo $(HADOOP_COMMON_PROTOS)
@@ -20,22 +20,25 @@ all: hdfs
 clean-protos:
 	find . -name *.pb.go | xargs rm
 
-hdfs: clean $(SOURCES)
-	go build -ldflags "-X main.version=$(TAG)" ./cmd/hdfs
+hdfs-go: clean $(SOURCES)
+	go build -ldflags "-X main.version=$(TAG)" ./cmd/hdfs-go
+
+install: $(SOURCES)
+	go install -ldflags "-X main.version=$(TAG)" ./cmd/hdfs-go
 
 # The race detector plus SASL privacy/integrity encryption can push the
 # root package past 30s, so leave enough headroom for the secure jobs.
-test: hdfs
+test: hdfs-go
 	go test -v -race -timeout 300s ./...
-	bats ./cmd/hdfs/test/*.bats
+	bats ./cmd/hdfs-go/test/*.bats
 
 clean:
-	rm -f ./hdfs
-	rm -rf gohdfs-*
+	rm -f ./hdfs-go ./hdfs
+	rm -rf hdfs-go-* gohdfs-*
 
-release: hdfs
+release: hdfs-go
 	mkdir -p $(RELEASE_NAME)
-	cp hdfs README.md LICENSE.txt cmd/hdfs/bash_completion $(RELEASE_NAME)/
+	cp hdfs-go README.md LICENSE.txt cmd/hdfs-go/bash_completion $(RELEASE_NAME)/
 	tar -cvzf $(RELEASE_NAME).tar.gz $(RELEASE_NAME)
 
-.PHONY: clean clean-protos install test release
+.PHONY: all clean clean-protos install test release

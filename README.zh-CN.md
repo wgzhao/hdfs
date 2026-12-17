@@ -44,7 +44,7 @@ fmt.Println(string(buf))
 ## 为什么选择 HDFS for Go？
 
 - **无需 JVM，无需安装 Hadoop。** 库和 CLI 均为纯 Go 实现，可交叉编译为单个无依赖的二进制文件。访问 HDFS 的机器上无需安装任何额外环境。
-- **速度极快。** 启动 `hdfs` 只需毫秒级时间，而不需要等待 JVM 启动的数秒耗时，非常适合用于 Shell 脚本和 CI 任务。
+- **速度极快。** 启动 `hdfs-go` 只需毫秒级时间，而不需要等待 JVM 启动的数秒耗时，非常适合用于 Shell 脚本和 CI 任务。
 - **符合 Go 语言习惯。** 提供 `Open`、`Create`、`Stat`、`ReadDir`、`Mkdir`、`Remove`、`Walk`、`Chmod`、`Chown` 等 `os` 风格的 API，返回 `*os.PathError`，可直接配合 `os.IsNotExist` 等标准库函数使用。
 - **生产级安全特性。** 支持 Kerberos（SASL DIGEST-MD5）、支持自动续期的 Delegation Token、SASL integrity/privacy、AES-CTR 数据传输加密、基于 KMS 的加密区（透明数据加密 TDE）以及 DataNode 块令牌（block-token）访问。
 - **广泛的 HDFS 功能覆盖。** 支持带 `hflush`/`hsync` 语义的缓冲读写、追加写（append）、快照（snapshots）、POSIX ACL、扩展属性（xattrs）、截断（truncate）、副本数控制、校验和（checksums）、内容摘要以及文件系统统计信息。
@@ -58,7 +58,7 @@ fmt.Println(string(buf))
 从 [Releases 页面](https://github.com/wgzhao/hdfs/releases) 下载对应平台的归档包（Linux 和 macOS 为 `.tar.gz`，Windows 为 `.zip`），或者使用 Go 直接安装：
 
 ```bash
-go install github.com/colinmarc/hdfs/v2/cmd/hdfs@latest
+go install github.com/colinmarc/hdfs/v2/cmd/hdfs-go@latest
 ```
 
 > [!NOTE]
@@ -69,12 +69,14 @@ go install github.com/colinmarc/hdfs/v2/cmd/hdfs@latest
 安装完成后，即可像使用 `hadoop fs` 一样使用它：
 
 ```bash
-hdfs ls /
-hdfs mkdir -p /tmp/demo
-hdfs put ./data.csv /tmp/demo/data.csv
-hdfs cat /tmp/demo/data.csv | head
-hdfs df -h
+hdfs-go ls /
+hdfs-go mkdir -p /tmp/demo
+hdfs-go put ./data.csv /tmp/demo/data.csv
+hdfs-go cat /tmp/demo/data.csv | head
+hdfs-go df -h
 ```
+
+如需继续使用 `hdfs` 命令名，请参阅下方的[作为 `hdfs` 命令使用（兼容软链 shim）](#作为-hdfs-命令使用兼容软链-shim)。
 
 它会自动读取你的 Hadoop 配置 —— 关于配置搜索顺序、Tab 自动补全以及用户配置，请参阅[安装命令行客户端](#安装命令行客户端)。
 
@@ -311,10 +313,10 @@ hdfs -conf /path/to/extra-site.xml count /tmp
 每个归档包都附带一个 Sigstore 签名包（`.sigstore.json`）。如果已安装 [cosign](https://docs.sigstore.dev/cosign/installation/)，可在运行前验证下载文件：
 
     $ cosign verify-blob \
-        --bundle gohdfs-<version>-linux-amd64.tar.gz.sigstore.json \
+        --bundle hdfs-go-<version>-linux-amd64.tar.gz.sigstore.json \
         --certificate-identity-regexp 'https://github\.com/wgzhao/hdfs/\.github/workflows/release\.yml@refs/tags/.*' \
         --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-        gohdfs-<version>-linux-amd64.tar.gz
+        hdfs-go-<version>-linux-amd64.tar.gz
 
 客户端会按以下顺序查找 Hadoop 配置文件（`core-site.xml`、`hdfs-site.xml` 和 `mapred-site.xml`）：
 
@@ -331,9 +333,32 @@ hdfs -conf /path/to/extra-site.xml count /tmp
 
     > set HADOOP_CONF_DIR=C:\hadoop\conf
 
-要在 Linux 上全局安装 Tab 自动补全，可将压缩包中的 `bash_completion` 文件复制或软链接到对应目录：
+要在 Linux 上全局安装 Tab 自动补全，可将压缩包中的 `bash_completion` 文件复制或软链接到对应目录（同时为 `hdfs-go` 和 `hdfs` 注册补全）：
 
-    $ ln -sT bash_completion /etc/bash_completion.d/gohdfs
+    $ ln -sT bash_completion /etc/bash_completion.d/hdfs-go
+
+### 作为 `hdfs` 命令使用（兼容软链 shim）
+
+默认安装后的二进制名为 `hdfs-go`，可与官方 Hadoop `hdfs` 命令安全共存，方便并行对比和渐进迁移。
+
+当你希望直接以 `hdfs` 名称调用时，提供两种方式：
+
+- **仅在交互式终端生效（最安全，不影响后台脚本）：**
+
+  ```bash
+  alias hdfs=hdfs-go
+  ```
+
+- **软链兼容层（同时对交互终端与脚本生效）：**
+
+  ```bash
+  hdfs-go shim install              # 在 hdfs-go 同目录创建 hdfs 软链
+  hdfs-go shim install --dir ~/.local/bin
+  hdfs-go shim status               # 查看软链状态及 PATH 实际解析路径
+  hdfs-go shim uninstall            # 仅卸载由 hdfs-go 管理的软链
+  ```
+
+  `shim install` 默认不会覆盖已存在的普通文件或非受控软链（除非显式传入 `--force`）；即使通过 `hdfs` 软链调用，`hdfs --version` 也会明确输出 `hdfs-go`。
 
 在未启用 Kerberos 的集群上，默认 HDFS 用户为当前系统登录用户。你可以通过环境变量覆盖该设置：
 
@@ -359,19 +384,19 @@ hdfs -conf /path/to/extra-site.xml count /tmp
 
     $ git clone https://github.com/wgzhao/hdfs.git
     $ cd hdfs
-    $ go build -o hdfs ./cmd/hdfs
+    $ go build -o hdfs-go ./cmd/hdfs-go
 
 如需交叉编译其他平台的可执行文件，可设置 `GOOS` 和 `GOARCH`。例如构建原生 Apple Silicon 二进制文件：
 
     $ GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 \
         go build -trimpath \
         -ldflags "-X main.version=$(git describe --tags --always)" \
-        -o hdfs-darwin-arm64 ./cmd/hdfs
+        -o hdfs-go-darwin-arm64 ./cmd/hdfs-go
 
 构建 64 位 Windows 版本：
 
     $ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
-        go build -o hdfs.exe ./cmd/hdfs
+        go build -o hdfs-go.exe ./cmd/hdfs-go
 
 `Makefile` 和相关 Shell 脚本面向 Unix 环境；在 Windows 上请直接调用 `go build` 和 `go test`。
 
