@@ -6,7 +6,6 @@ import (
 	"net"
 	"os"
 	"os/user"
-	"runtime/debug"
 	"strings"
 	"time"
 
@@ -80,7 +79,6 @@ Valid commands:
   crypto -listZones
   storagepolicies -listPolicies | -getStoragePolicy -path PATH
   haadmin -getServiceState NAMENODE
-  shim <install|uninstall|status> [--dir DIR] [--force]
   usage [COMMAND...]
 `, os.Args[0])
 
@@ -255,7 +253,7 @@ func main() {
 	command := argv[0]
 	switch command {
 	case "-v", "--version":
-		fmt.Println("hdfs-go version", versionString())
+		fmt.Println("gohdfs version", version)
 		os.Exit(0)
 	case "ls":
 		lsOpts.Parse(argv)
@@ -510,8 +508,6 @@ func main() {
 	case "truncate":
 		truncateOpts.Parse(argv)
 		truncate(truncateOpts.Args(), *truncateW)
-	case "shim":
-		status = runShim(argv[1:])
 	case "usage":
 		printUsage(argv[1:])
 	// it's a seeeeecret command
@@ -524,18 +520,6 @@ func main() {
 	}
 
 	os.Exit(status)
-}
-
-func versionString() string {
-	if version != "" {
-		return version
-	}
-	if info, ok := debug.ReadBuildInfo(); ok {
-		if v := info.Main.Version; v != "" && v != "(devel)" {
-			return v
-		}
-	}
-	return "dev"
 }
 
 func printUsageOnly() {

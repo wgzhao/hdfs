@@ -33,7 +33,7 @@ jobs:
             - 'go.sum'
             - 'Makefile'
             - '**/testdata/**'
-            - 'cmd/hdfs-go/test/**'
+            - 'cmd/hdfs/test/**'
             - '.github/workflows/tests.yml'
             - '.github/workflows/release.yml'
             - '.github/scripts/**'

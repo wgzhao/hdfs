@@ -4,7 +4,7 @@ export HADOOP_FS=${HADOOP_FS-"hadoop fs"}
 export HADOOP_KEY=${HADOOP_KEY-"hadoop key"}
 export HADOOP_HDFS=${HADOOP_HDFS-"hdfs"}
 export ROOT_TEST_DIR="$BATS_TEST_DIRNAME/../../.."
-export HDFS="$ROOT_TEST_DIR/hdfs-go"
+export HDFS="$ROOT_TEST_DIR/hdfs"
 
 # This is mostly stolen from:
 # https://github.com/sstephenson/rbenv/blob/master/test/test_helper.bash

@@ -50,7 +50,7 @@ For complete documentation, check out the [Go reference][1].
 - **No JVM, no Hadoop install.** The library and CLI are pure Go and
   cross-compile to a single dependency-free binary. Nothing needs to be
   installed on the machine that talks to HDFS.
-- **Fast.** Starting `hdfs-go` costs milliseconds instead of the seconds the JVM
+- **Fast.** Starting `hdfs` costs milliseconds instead of the seconds the JVM
   needs, which makes it a practical drop-in for shell scripts and CI jobs.
 - **Idiomatic Go.** `Open`, `Create`, `Stat`, `ReadDir`, `Mkdir`, `Remove`,
   `Walk`, `Chmod`, `Chown` — an `os`-style API that returns `*os.PathError`
@@ -77,7 +77,7 @@ Grab the archive for your platform from the
 and macOS, `.zip` for Windows), or install with Go:
 
 ```bash
-go install github.com/colinmarc/hdfs/v2/cmd/hdfs-go@latest
+go install github.com/colinmarc/hdfs/v2/cmd/hdfs@latest
 ```
 
 > [!NOTE]
@@ -89,15 +89,12 @@ go install github.com/colinmarc/hdfs/v2/cmd/hdfs-go@latest
 Then use it like you would `hadoop fs`:
 
 ```bash
-hdfs-go ls /
-hdfs-go mkdir -p /tmp/demo
-hdfs-go put ./data.csv /tmp/demo/data.csv
-hdfs-go cat /tmp/demo/data.csv | head
-hdfs-go df -h
+hdfs ls /
+hdfs mkdir -p /tmp/demo
+hdfs put ./data.csv /tmp/demo/data.csv
+hdfs cat /tmp/demo/data.csv | head
+hdfs df -h
 ```
-
-Want to invoke it as `hdfs`? See [Using as `hdfs` (compatibility shim)](#using-as-hdfs-compatibility-shim)
-below.
 
 It picks up your Hadoop configuration automatically — see
 [Installing the command-line client](#installing-the-command-line-client) for
@@ -419,10 +416,10 @@ Each archive is published with a Sigstore bundle (`.sigstore.json`). With
 download before using it:
 
     $ cosign verify-blob \
-        --bundle hdfs-go-<version>-linux-amd64.tar.gz.sigstore.json \
+        --bundle gohdfs-<version>-linux-amd64.tar.gz.sigstore.json \
         --certificate-identity-regexp 'https://github\.com/wgzhao/hdfs/\.github/workflows/release\.yml@refs/tags/.*' \
         --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-        hdfs-go-<version>-linux-amd64.tar.gz
+        gohdfs-<version>-linux-amd64.tar.gz
 
 To configure the client, it looks for your Hadoop configuration
 (`core-site.xml`, `hdfs-site.xml`, and `mapred-site.xml`) in these locations,
@@ -443,35 +440,9 @@ On Windows, use `set` (or the system environment variable editor) instead:
     > set HADOOP_CONF_DIR=C:\hadoop\conf
 
 To install tab completion globally on linux, copy or link the `bash_completion`
-file which comes with the tarball into the right place (it registers completion
-for both `hdfs-go` and `hdfs`):
+file which comes with the tarball into the right place:
 
-    $ ln -sT bash_completion /etc/bash_completion.d/hdfs-go
-
-### Using as `hdfs` (compatibility shim)
-
-The installed binary is named `hdfs-go` by default so it can safely coexist
-with the official Hadoop `hdfs` CLI while you evaluate or migrate incrementally.
-
-When you want to invoke it as `hdfs`:
-
-- **Interactive shell only (safest — leaves scripts untouched):**
-
-  ```bash
-  alias hdfs=hdfs-go
-  ```
-
-- **Symlink shim (for both shells and scripts):**
-
-  ```bash
-  hdfs-go shim install              # creates 'hdfs' symlink next to hdfs-go
-  hdfs-go shim install --dir ~/.local/bin
-  hdfs-go shim status               # check symlink & PATH resolution
-  hdfs-go shim uninstall            # remove only symlinks managed by hdfs-go
-  ```
-
-  `shim install` refuses to overwrite an existing file or foreign symlink unless
-  `--force` is passed. `hdfs --version` always identifies itself as `hdfs-go`.
+    $ ln -sT bash_completion /etc/bash_completion.d/gohdfs
 
 By default on non-kerberized clusters, the HDFS user is set to the
 currently-logged-in user. You can override this with another environment
@@ -503,7 +474,7 @@ Go 1.26.9 or newer is required (`go.mod`); see the [Go installation guide][2].
 
     $ git clone https://github.com/wgzhao/hdfs.git
     $ cd hdfs
-    $ go build -o hdfs-go ./cmd/hdfs-go
+    $ go build -o hdfs ./cmd/hdfs
 
 To produce a binary for another platform, set `GOOS` and `GOARCH`. For
 example, to build a native Apple Silicon binary:
@@ -511,12 +482,12 @@ example, to build a native Apple Silicon binary:
     $ GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 \
         go build -trimpath \
         -ldflags "-X main.version=$(git describe --tags --always)" \
-        -o hdfs-go-darwin-arm64 ./cmd/hdfs-go
+        -o hdfs-darwin-arm64 ./cmd/hdfs
 
 And for 64-bit Windows:
 
     $ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
-        go build -o hdfs-go.exe ./cmd/hdfs-go
+        go build -o hdfs.exe ./cmd/hdfs
 
 The `Makefile` and shell scripts are Unix-oriented; on Windows, invoke
 `go build` and `go test` directly.
