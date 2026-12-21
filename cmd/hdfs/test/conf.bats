@@ -124,3 +124,65 @@ assert_conf_found() {
   run env -u HADOOP_CONF_DIR -u HADOOP_HOME -u HADOOP_NAMENODE $HDFS ls /
   assert_conf_found
 }
+
+@test "cp rejects mixing a bare path on defaultFS with a viewfs path on another nameservice" {
+  mkdir -p "$HADOOP_TEST_HOME/etc/hadoop"
+  cat > "$HADOOP_TEST_HOME/etc/hadoop/core-site.xml" <<EOF
+<?xml version="1.0"?>
+<configuration>
+  <property>
+    <name>fs.defaultFS</name>
+    <value>hdfs://ns1</value>
+  </property>
+  <property>
+    <name>fs.viewfs.mounttable.mt.link./data</name>
+    <value>hdfs://ns2/data</value>
+  </property>
+</configuration>
+EOF
+
+  run env -u HADOOP_NAMENODE \
+    HADOOP_CONF_DIR="$HADOOP_TEST_HOME/etc/hadoop" \
+    HADOOP_HOME="$HADOOP_TEST_HOME" \
+    $HDFS cp /source.txt viewfs://mt/data/out.txt
+  assert_failure
+  assert_match "Multiple namenode URLs specified" "$output"
+}
+
+@test "viewfs mount target resolves to its backing nameservice address" {
+  mkdir -p "$HADOOP_TEST_HOME/etc/hadoop"
+  cat > "$HADOOP_TEST_HOME/etc/hadoop/core-site.xml" <<EOF
+<?xml version="1.0"?>
+<configuration>
+  <property>
+    <name>fs.defaultFS</name>
+    <value>viewfs://cluster</value>
+  </property>
+  <property>
+    <name>fs.viewfs.mounttable.cluster.link./data</name>
+    <value>hdfs://ns2/data</value>
+  </property>
+</configuration>
+EOF
+  cat > "$HADOOP_TEST_HOME/etc/hadoop/hdfs-site.xml" <<EOF
+<?xml version="1.0"?>
+<configuration>
+  <property>
+    <name>dfs.nameservices</name>
+    <value>ns2</value>
+  </property>
+  <property>
+    <name>dfs.namenode.rpc-address.ns2</name>
+    <value>127.0.0.1:2</value>
+  </property>
+</configuration>
+EOF
+
+  run env -u HADOOP_NAMENODE \
+    HADOOP_CONF_DIR="$HADOOP_TEST_HOME/etc/hadoop" \
+    HADOOP_HOME="$HADOOP_TEST_HOME" \
+    $HDFS ls /data/file
+  assert_failure
+  assert_match "Couldn't connect to namenode" "$output"
+  assert_match "127.0.0.1:2" "$output"
+}

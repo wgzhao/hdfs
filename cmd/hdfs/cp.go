@@ -24,22 +24,13 @@ func cp(args []string, force bool, preserve preserveAttrs, threads, queueSize in
 		fatalWithUsage()
 	}
 
-	rawSources, srcNN, err := normalizePaths(args[:len(args)-1])
+	normalized, nn, err := normalizePaths(args)
 	if err != nil {
 		fatal(err)
 	}
 
-	dests, destNN, err := normalizePaths(args[len(args)-1:])
-	if err != nil {
-		fatal(err)
-	}
-	if srcNN != "" && destNN != "" && srcNN != destNN {
-		fatal(errMultipleNamenodeUrls)
-	}
-	nn := srcNN
-	if nn == "" {
-		nn = destNN
-	}
+	rawSources := normalized[:len(normalized)-1]
+	rawDest := normalized[len(normalized)-1]
 
 	client, err := getClient(nn)
 	if err != nil {
@@ -51,7 +42,7 @@ func cp(args []string, force bool, preserve preserveAttrs, threads, queueSize in
 		fatal(err)
 	}
 
-	dest := resolvePath(client, dests[0])
+	dest := resolvePath(client, rawDest)
 	destInfo, statErr := client.Stat(dest)
 	destExists := statErr == nil
 	if statErr != nil && !os.IsNotExist(statErr) {

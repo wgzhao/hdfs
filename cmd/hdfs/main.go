@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/colinmarc/hdfs/v2"
+	"github.com/colinmarc/hdfs/v2/hadoopconf"
+	"github.com/colinmarc/hdfs/v2/internal/security"
 	"github.com/pborman/getopt"
 )
 
@@ -570,14 +572,71 @@ func fatalWithUsage(msg ...interface{}) {
 	os.Exit(2)
 }
 
+func resolveNamenodeAddresses(conf hadoopconf.HadoopConf, target string) ([]string, error) {
+	if strings.HasPrefix(strings.ToLower(target), "viewfs://") {
+		return nil, fmt.Errorf("unresolved viewfs URI %q: check your fs.viewfs.mounttable configuration", target)
+	}
+	if nns := conf.NamenodesForNameservice(target); nns != nil {
+		return nns, nil
+	}
+	return strings.Split(target, ","), nil
+}
+
+func resolveClientUser(options *hdfs.ClientOptions) error {
+	if options.KerberosClient != nil {
+		kc, err := getKerberosClient()
+		if err != nil {
+			return fmt.Errorf("Problem with kerberos authentication: %s", err)
+		}
+		options.KerberosClient = kc
+		return nil
+	}
+
+	options.User = os.Getenv("HADOOP_USER_NAME")
+	if options.User == "" {
+		u, err := user.Current()
+		if err != nil {
+			return fmt.Errorf("Couldn't determine user: %s", err)
+		}
+		options.User = u.Username
+	}
+	return nil
+}
+
+// effectiveShortUser resolves the short user name before creating a client,
+// matching getClient's Token -> Kerberos -> HADOOP_USER_NAME -> OS user precedence.
+func effectiveShortUser() (string, error) {
+	if token, err := getDelegationToken(); err != nil {
+		return "", err
+	} else if token != nil {
+		if ident, ierr := security.ParseDelegationTokenIdentifier(token.Identifier); ierr == nil && ident.Owner != "" {
+			return shortUserName(ident.Owner), nil
+		}
+	}
+
+	conf, err := loadHadoopConf()
+	if err != nil {
+		return "", err
+	}
+	options := hdfs.ClientOptionsFromConf(conf)
+	if err := resolveClientUser(&options); err != nil {
+		return "", err
+	}
+	if options.KerberosClient != nil && options.KerberosClient.Credentials != nil {
+		return shortUserName(options.KerberosClient.Credentials.UserName()), nil
+	}
+	return shortUserName(options.User), nil
+}
+
 func getClient(namenode string) (*hdfs.Client, error) {
 	if namenode == "" && confOverrides["fs.defaultFS"] == "" && len(confFiles) == 0 {
 		namenode = os.Getenv("HADOOP_NAMENODE")
 	}
 
 	cacheKey := namenode + "\x00" + globalOptionsKey()
-	if cachedClients[cacheKey] != nil {
-		return cachedClients[cacheKey], nil
+	if c := cachedClients[cacheKey]; c != nil {
+		clientMountTable[c] = lastViewfsMountTable
+		return c, nil
 	}
 
 	conf, err := loadHadoopConf()
@@ -586,21 +645,25 @@ func getClient(namenode string) (*hdfs.Client, error) {
 	}
 
 	options := hdfs.ClientOptionsFromConf(conf)
+	resolvedTarget := ""
 	if namenode != "" {
-		// A namenode may be given as a nameservice in a federated cluster.
-		if nns := conf.NamenodesForNameservice(namenode); nns != nil {
-			options.Addresses = nns
-		} else {
-			options.Addresses = strings.Split(namenode, ",")
+		addrs, err := resolveNamenodeAddresses(conf, namenode)
+		if err != nil {
+			return nil, err
 		}
+		options.Addresses = addrs
+		resolvedTarget = namenode
 	} else if len(options.Addresses) == 0 {
 		if envNN := os.Getenv("HADOOP_NAMENODE"); envNN != "" {
-			if nns := conf.NamenodesForNameservice(envNN); nns != nil {
-				options.Addresses = nns
-			} else {
-				options.Addresses = strings.Split(envNN, ",")
+			addrs, err := resolveNamenodeAddresses(conf, envNN)
+			if err != nil {
+				return nil, err
 			}
+			options.Addresses = addrs
+			resolvedTarget = envNN
 		}
+	} else if scheme, auth := conf.DefaultFS(); scheme == "hdfs" {
+		resolvedTarget = auth
 	}
 
 	if options.Addresses == nil {
@@ -616,21 +679,8 @@ func getClient(namenode string) (*hdfs.Client, error) {
 	}
 
 	if options.Token == nil {
-		if options.KerberosClient != nil {
-			options.KerberosClient, err = getKerberosClient()
-			if err != nil {
-				return nil, fmt.Errorf("Problem with kerberos authentication: %s", err)
-			}
-		} else {
-			options.User = os.Getenv("HADOOP_USER_NAME")
-			if options.User == "" {
-				u, err := user.Current()
-				if err != nil {
-					return nil, fmt.Errorf("Couldn't determine user: %s", err)
-				}
-
-				options.User = u.Username
-			}
+		if err := resolveClientUser(&options); err != nil {
+			return nil, err
 		}
 	}
 
@@ -661,6 +711,8 @@ func getClient(namenode string) (*hdfs.Client, error) {
 	}
 
 	cachedClients[cacheKey] = c
+	clientTargetNS[c] = resolvedTarget
+	clientMountTable[c] = lastViewfsMountTable
 	return c, nil
 }
 
