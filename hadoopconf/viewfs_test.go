@@ -9,10 +9,10 @@ import (
 
 func TestDefaultFS(t *testing.T) {
 	tests := []struct {
-		name      string
-		conf      HadoopConf
-		wantSch   string
-		wantAuth  string
+		name     string
+		conf     HadoopConf
+		wantSch  string
+		wantAuth string
 	}{
 		{"empty", HadoopConf{}, "", ""},
 		{"hdfs", HadoopConf{"fs.defaultFS": "hdfs://ns1"}, "hdfs", "ns1"},
@@ -36,7 +36,7 @@ func TestDefaultFS(t *testing.T) {
 
 func TestHomeDir(t *testing.T) {
 	conf := HadoopConf{
-		"dfs.user.home.dir.prefix":            "/hdfs-home",
+		"dfs.user.home.dir.prefix":             "/hdfs-home",
 		"fs.viewfs.mounttable.cluster.homedir": "/view-home",
 	}
 

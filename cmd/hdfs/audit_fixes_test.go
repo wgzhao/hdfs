@@ -23,7 +23,7 @@ func TestNormalizePathsPreservesSpecialCharsAndGlobs(t *testing.T) {
 	}
 
 	for _, tc := range tests {
-		paths, nn, err := normalizePathsWithConf([]string{tc.input}, hadoopconf.HadoopConf{}, func() (string, error) {
+		paths, nn, _, err := normalizePathsWithConf([]string{tc.input}, hadoopconf.HadoopConf{}, func() (string, error) {
 			return "testuser", nil
 		})
 		if err != nil {

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path"
+	"runtime"
 	"strings"
 
 	"github.com/colinmarc/hdfs/v2"
@@ -13,9 +14,20 @@ import (
 var (
 	errMultipleNamenodeUrls = errors.New("Multiple namenode URLs specified")
 	clientTargetNS          = make(map[*hdfs.Client]string)
+	clientMountTable        = make(map[*hdfs.Client]string)
+	lastViewfsMountTable    string
 )
 
 func shortUserName(name string) string {
+	return shortUserNameForOS(name, runtime.GOOS)
+}
+
+func shortUserNameForOS(name, goos string) string {
+	if goos == "windows" {
+		if i := strings.LastIndexByte(name, '\\'); i >= 0 {
+			name = name[i+1:]
+		}
+	}
 	// Kerberos principals are "user/host@REALM"; HDFS home directories use
 	// the short user name, like UserGroupInformation.getShortUserName().
 	user, _, _ := strings.Cut(name, "@")
@@ -25,13 +37,18 @@ func shortUserName(name string) string {
 
 func userDir(client *hdfs.Client) string {
 	conf, _ := loadHadoopConf()
-	return userDirWithConf(shortUserName(client.User()), conf, clientTargetNS[client])
+	return userDirWithConf(shortUserName(client.User()), conf, clientTargetNS[client], clientMountTable[client])
 }
 
-func userDirWithConf(user string, conf hadoopconf.HadoopConf, targetNS string) string {
-	if scheme, auth := conf.DefaultFS(); scheme == "viewfs" {
-		home := conf.HomeDir(auth, user)
-		if homeNS, homePath, err := conf.ResolveViewfsPath(auth, home); err == nil && targetNS != "" && targetNS == homeNS {
+func userDirWithConf(user string, conf hadoopconf.HadoopConf, targetNS, mountTable string) string {
+	if mountTable == "" {
+		if scheme, auth := conf.DefaultFS(); scheme == "viewfs" {
+			mountTable = auth
+		}
+	}
+	if mountTable != "" {
+		home := conf.HomeDir(mountTable, user)
+		if homeNS, homePath, err := conf.ResolveViewfsPath(mountTable, home); err == nil && targetNS != "" && targetNS == homeNS {
 			return homePath
 		}
 	}
@@ -58,12 +75,18 @@ func normalizePaths(paths []string) ([]string, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	return normalizePathsWithConf(paths, conf, effectiveShortUser)
+	cleanPaths, nn, mt, err := normalizePathsWithConf(paths, conf, effectiveShortUser)
+	if err != nil {
+		return nil, "", err
+	}
+	lastViewfsMountTable = mt
+	return cleanPaths, nn, nil
 }
 
-func normalizePathsWithConf(paths []string, conf hadoopconf.HadoopConf, userFn func() (string, error)) ([]string, string, error) {
+func normalizePathsWithConf(paths []string, conf hadoopconf.HadoopConf, userFn func() (string, error)) ([]string, string, string, error) {
 	defaultScheme, defaultAuth := conf.DefaultFS()
 	namenode := ""
+	mountTable := ""
 	hasBareDefault := false
 	cleanPaths := make([]string, 0, len(paths))
 
@@ -99,6 +122,7 @@ func normalizePathsWithConf(paths []string, conf hadoopconf.HadoopConf, userFn f
 		if err := recordTarget(targetNS); err != nil {
 			return "", err
 		}
+		mountTable = mt
 		return path.Clean(targetPath), nil
 	}
 
@@ -110,24 +134,24 @@ func normalizePathsWithConf(paths []string, conf hadoopconf.HadoopConf, userFn f
 		case lowerScheme == "viewfs":
 			resolved, err := resolveViewfs(host, p)
 			if err != nil {
-				return nil, "", err
+				return nil, "", "", err
 			}
 			cleanPaths = append(cleanPaths, resolved)
 		case lowerScheme != "":
 			if err := recordTarget(host); err != nil {
-				return nil, "", err
+				return nil, "", "", err
 			}
 			cleanPaths = append(cleanPaths, path.Clean(p))
 		case defaultScheme == "viewfs":
 			resolved, err := resolveViewfs(defaultAuth, p)
 			if err != nil {
-				return nil, "", err
+				return nil, "", "", err
 			}
 			cleanPaths = append(cleanPaths, resolved)
 		default:
 			if defaultAuth != "" {
 				if namenode != "" && namenode != defaultAuth {
-					return nil, "", errMultipleNamenodeUrls
+					return nil, "", "", errMultipleNamenodeUrls
 				}
 				hasBareDefault = true
 			}
@@ -135,7 +159,7 @@ func normalizePathsWithConf(paths []string, conf hadoopconf.HadoopConf, userFn f
 		}
 	}
 
-	return cleanPaths, namenode, nil
+	return cleanPaths, namenode, mountTable, nil
 }
 
 // splitHDFSURL extracts the authority (host[:port]) and path from a URI like

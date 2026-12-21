@@ -11,6 +11,7 @@ import (
 
 	"github.com/colinmarc/hdfs/v2"
 	"github.com/colinmarc/hdfs/v2/hadoopconf"
+	"github.com/colinmarc/hdfs/v2/internal/security"
 	"github.com/pborman/getopt"
 )
 
@@ -603,8 +604,16 @@ func resolveClientUser(options *hdfs.ClientOptions) error {
 }
 
 // effectiveShortUser resolves the short user name before creating a client,
-// matching getClient's Kerberos -> HADOOP_USER_NAME -> OS user precedence.
+// matching getClient's Token -> Kerberos -> HADOOP_USER_NAME -> OS user precedence.
 func effectiveShortUser() (string, error) {
+	if token, err := getDelegationToken(); err != nil {
+		return "", err
+	} else if token != nil {
+		if ident, ierr := security.ParseDelegationTokenIdentifier(token.Identifier); ierr == nil && ident.Owner != "" {
+			return shortUserName(ident.Owner), nil
+		}
+	}
+
 	conf, err := loadHadoopConf()
 	if err != nil {
 		return "", err
@@ -625,8 +634,11 @@ func getClient(namenode string) (*hdfs.Client, error) {
 	}
 
 	cacheKey := namenode + "\x00" + globalOptionsKey()
-	if cachedClients[cacheKey] != nil {
-		return cachedClients[cacheKey], nil
+	if c := cachedClients[cacheKey]; c != nil {
+		if lastViewfsMountTable != "" {
+			clientMountTable[c] = lastViewfsMountTable
+		}
+		return c, nil
 	}
 
 	conf, err := loadHadoopConf()
@@ -702,6 +714,7 @@ func getClient(namenode string) (*hdfs.Client, error) {
 
 	cachedClients[cacheKey] = c
 	clientTargetNS[c] = resolvedTarget
+	clientMountTable[c] = lastViewfsMountTable
 	return c, nil
 }
 
