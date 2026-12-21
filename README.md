@@ -405,6 +405,33 @@ time of a file; there is no ctime. As a result:
 When multiple time flags are combined, `-U` wins (no sorting), followed by
 `-c`, `-u`, and `-t`. Ties are broken by name, ascending.
 
+#### ViewFS mount tables
+
+The CLI supports basic `viewfs://` mount-table resolution (both explicit
+`viewfs://<mounttable>/path` URIs and `fs.defaultFS=viewfs://<mounttable>`):
+
+* Longest-prefix matching for `fs.viewfs.mounttable.<mt>.link.<prefix>`
+  (including `link./` and trailing-slash keys).
+* `fs.viewfs.mounttable.<mt>.linkFallback` (target path treated as a chroot
+  prefix).
+* `fs.viewfs.mounttable.<mt>.homedir` for resolving relative paths and
+  zero-argument `ls`, `find`, and `expunge` (`viewfs:///` maps to the
+  `default` mount table).
+* Path normalization (`.`/`..` resolution) runs before mount matching to
+  prevent escaping a mounted prefix.
+
+Limitations:
+
+* Only `hdfs://` link targets are supported; non-HDFS schemes (such as
+  `s3a://`, `oss://`, or `file://`) and targets missing a host fail with an
+  error.
+* One target nameservice per command; invocations whose arguments resolve to
+  different nameservices (including bare paths under a different
+  `fs.defaultFS`) are rejected.
+* Higher-level ViewFS features (`linkMerge`, `linkMergeSlash`, `linkNfly`,
+  virtual mount-point root listings without `linkFallback`, and
+  cross-nameservice `mv`/`cp`) are not supported.
+
 ## Installing the command-line client
 
 Grab the archive for your platform from the
