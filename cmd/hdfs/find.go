@@ -35,12 +35,10 @@ func find(args []string) {
 	var expanded []string
 	var client *hdfs.Client
 	if len(paths) == 0 {
-		client, err = getClient("")
+		expanded, client, err = getClientAndExpandedPaths([]string{""})
 		if err != nil {
 			fatal(err)
 		}
-
-		expanded = []string{userDir(client)}
 	} else {
 		expanded, client, err = getClientAndExpandedPaths(paths)
 		if err != nil {

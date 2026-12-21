@@ -94,6 +94,15 @@ func completeArg(command, fragment string, position int) {
 }
 
 func completePath(fragment string) {
+	if strings.HasPrefix(strings.ToLower(fragment), "viewfs://") {
+		return
+	}
+	if conf, err := loadHadoopConf(); err == nil {
+		if scheme, _ := conf.DefaultFS(); scheme == "viewfs" {
+			return
+		}
+	}
+
 	paths, namenode, err := normalizePaths([]string{fragment})
 	if err != nil {
 		return

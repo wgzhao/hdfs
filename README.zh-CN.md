@@ -304,6 +304,23 @@ hdfs -conf /path/to/extra-site.xml count /tmp
 
 同时指定多个时间排序标志时，优先级为 `-U`（不排序）> `-c` > `-u` > `-t`。时间相同时按文件名升序排列。
 
+#### ViewFS 挂载表
+
+命令行工具支持基础的 `viewfs://` 挂载表解析（包括显式的
+`viewfs://<mounttable>/path` URI 以及 `fs.defaultFS=viewfs://<mounttable>`）：
+
+* 支持 `fs.viewfs.mounttable.<mt>.link.<prefix>` 最长前缀匹配（含 `link./` 及带尾斜杠的配置键）。
+* 支持 `fs.viewfs.mounttable.<mt>.linkFallback`（将目标路径作为 chroot 前缀）。
+* 支持 `fs.viewfs.mounttable.<mt>.homedir`，用于解析相对路径以及无参数的 `ls`、`find` 和 `expunge`（`viewfs:///` 映射至 `default` 挂载表）。
+* 在匹配挂载点之前先执行路径规范化（解析 `.`/`..`），防止绕过挂载前缀。
+
+限制：
+
+* 仅支持 `hdfs://` 目标；非 HDFS 协议（如 `s3a://`、`oss://`、`file://`）或缺少主机名的目标会直接报错。
+* 单条命令仅支持一个目标 nameservice；若参数解析到多个不同的 nameservice（包括与另一 `fs.defaultFS` 混用裸路径），将被拒绝。
+* 暂不支持高级 ViewFS 特性（`linkMerge`、`linkMergeSlash`、`linkNfly`、无 `linkFallback` 时的虚拟挂载根目录列举以及跨 nameservice 的 `mv`/`cp`）。
+* 对于 `viewfs://` 路径或 `fs.defaultFS` 为 `viewfs://` 时，暂不提供 Shell Tab 自动补全。
+
 ## 安装命令行客户端
 
 从 [Releases 页面](https://github.com/wgzhao/hdfs/releases) 下载对应平台的归档包（Linux 和 macOS 为 `.tar.gz`，Windows 为 `.zip`），解压到任意位置即可使用。

@@ -147,6 +147,47 @@ func parseXML(data []byte) (HadoopConf, error) {
 	return conf, nil
 }
 
+// DefaultFS returns the lowercased scheme and authority from fs.defaultFS
+// (falling back to the deprecated fs.default.name).
+//
+// For viewfs:/// (an empty authority), authority is returned as "default".
+// If no default filesystem is configured, both return values are empty.
+func (conf HadoopConf) DefaultFS() (scheme, authority string) {
+	fs := conf["fs.defaultFS"]
+	if fs == "" {
+		fs = conf["fs.default.name"]
+	}
+	if fs == "" {
+		return "", ""
+	}
+
+	rawScheme, host, _, ok := splitURLParts(fs)
+	if !ok {
+		return "", ""
+	}
+
+	scheme = strings.ToLower(rawScheme)
+	if scheme == "viewfs" && host == "" {
+		host = "default"
+	}
+	return scheme, host
+}
+
+// HomeDir returns the home directory for user on the given filesystem.
+// When mountTable is non-empty, it reads fs.viewfs.mounttable.<mountTable>.homedir
+// (defaulting to /user). Otherwise it delegates to HdfsHomeDir.
+func (conf HadoopConf) HomeDir(mountTable, user string) string {
+	if mountTable != "" {
+		prefix := conf["fs.viewfs.mounttable."+mountTable+".homedir"]
+		if prefix == "" {
+			prefix = "/user"
+		}
+		return path.Join(prefix, user)
+	}
+
+	return conf.HdfsHomeDir(user)
+}
+
 // HdfsHomeDir returns the home directory of user for an hdfs filesystem:
 // dfs.user.home.dir.prefix (default /user) joined with user.
 func (conf HadoopConf) HdfsHomeDir(user string) string {
@@ -156,6 +197,120 @@ func (conf HadoopConf) HdfsHomeDir(user string) string {
 	}
 
 	return path.Join(prefix, user)
+}
+
+// ResolveViewfsPath resolves an absolute path against a ViewFS mount table.
+// It supports link.<prefix> (including trailing-slash keys and root link./),
+// linkFallback (treating the target path as a chroot prefix), and rejects
+// non-hdfs:// link targets or targets missing a host.
+//
+// Path components (including "." and "..") are normalized before mount lookup
+// to prevent escaping a mounted prefix. Unsupported ViewFS features such as
+// linkMerge, linkMergeSlash, linkNfly, and virtual mount-point listings are
+// not handled here.
+func (conf HadoopConf) ResolveViewfsPath(mountTable, absPath string) (nameservice, targetPath string, err error) {
+	if mountTable == "" {
+		mountTable = "default"
+	}
+
+	cleanPath := path.Clean("/" + absPath)
+	prefixKey := "fs.viewfs.mounttable." + mountTable + ".link."
+
+	for _, prefix := range pathPrefixes(cleanPath) {
+		target, ok := conf[prefixKey+prefix]
+		if !ok && prefix != "/" {
+			target, ok = conf[prefixKey+prefix+"/"]
+		}
+		if !ok {
+			continue
+		}
+
+		host, baseTarget, parseErr := parseViewfsTarget(target)
+		if parseErr != nil {
+			return "", "", fmt.Errorf("viewfs mount %q for %q: %w", mountTable, prefix, parseErr)
+		}
+
+		rel := strings.TrimPrefix(cleanPath, prefix)
+		return host, path.Clean(path.Join(baseTarget, rel)), nil
+	}
+
+	if fallback, ok := conf["fs.viewfs.mounttable."+mountTable+".linkFallback"]; ok && fallback != "" {
+		host, baseTarget, parseErr := parseViewfsTarget(fallback)
+		if parseErr != nil {
+			return "", "", fmt.Errorf("viewfs mount %q linkFallback: %w", mountTable, parseErr)
+		}
+		return host, path.Clean(path.Join(baseTarget, cleanPath)), nil
+	}
+
+	return "", "", fmt.Errorf("no viewfs mount point for viewfs://%s%s", mountTable, cleanPath)
+}
+
+// pathPrefixes returns cleanPath and each of its ancestor directories down to
+// "/", ordered from longest to shortest. cleanPath must already be normalized
+// with path.Clean and start with "/".
+func pathPrefixes(cleanPath string) []string {
+	if cleanPath == "/" {
+		return []string{"/"}
+	}
+
+	var prefixes []string
+	cur := cleanPath
+	for {
+		prefixes = append(prefixes, cur)
+		if cur == "/" {
+			break
+		}
+		parent := path.Dir(cur)
+		if parent == cur {
+			break
+		}
+		cur = parent
+	}
+	return prefixes
+}
+
+// parseViewfsTarget validates a ViewFS link target URI. Only hdfs:// targets
+// with a non-empty host (nameservice or namenode address) are supported.
+func parseViewfsTarget(raw string) (host, targetPath string, err error) {
+	scheme, h, p, ok := splitURLParts(raw)
+	if !ok {
+		return "", "", fmt.Errorf("invalid target URI %q (expected hdfs://<host>/<path>)", raw)
+	}
+	if !strings.EqualFold(scheme, "hdfs") {
+		return "", "", fmt.Errorf("unsupported target scheme %q in %q (only hdfs:// is supported)", scheme, raw)
+	}
+	if h == "" {
+		return "", "", fmt.Errorf("target %q is missing namenode/nameservice host", raw)
+	}
+	return h, path.Clean(p), nil
+}
+
+// splitURLParts splits scheme://host/path according to RFC 3986 scheme rules
+// without invoking net/url.Parse, preserving literal ?, #, %, :, and globs.
+func splitURLParts(raw string) (scheme, host, p string, ok bool) {
+	idx := strings.Index(raw, "://")
+	if idx <= 0 {
+		return "", "", raw, false
+	}
+	for i := 0; i < idx; i++ {
+		c := raw[i]
+		isAlpha := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+		isDigit := c >= '0' && c <= '9'
+		if i == 0 && !isAlpha {
+			return "", "", raw, false
+		}
+		if !isAlpha && !isDigit && c != '+' && c != '-' && c != '.' {
+			return "", "", raw, false
+		}
+	}
+
+	scheme = raw[:idx]
+	rest := raw[idx+3:]
+	slash := strings.IndexByte(rest, '/')
+	if slash < 0 {
+		return scheme, rest, "/", true
+	}
+	return scheme, rest[:slash], rest[slash:], true
 }
 
 // Namenodes returns the namenode hosts for the default filesystem. The

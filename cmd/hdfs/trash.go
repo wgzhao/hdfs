@@ -248,7 +248,7 @@ func parseCheckpointTime(name string) (time.Time, bool) {
 // checkpoints and then checkpoints the current trash; with -immediate it
 // checkpoints the current trash and then removes every checkpoint.
 func expunge(immediate bool) {
-	client, err := getClient("")
+	_, client, err := getClientAndExpandedPaths([]string{""})
 	if err != nil {
 		fatal(err)
 	}

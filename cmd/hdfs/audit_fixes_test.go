@@ -5,6 +5,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"github.com/colinmarc/hdfs/v2/hadoopconf"
 )
 
 func TestNormalizePathsPreservesSpecialCharsAndGlobs(t *testing.T) {
@@ -21,12 +23,14 @@ func TestNormalizePathsPreservesSpecialCharsAndGlobs(t *testing.T) {
 	}
 
 	for _, tc := range tests {
-		paths, nn, err := normalizePaths([]string{tc.input})
+		paths, nn, _, err := normalizePathsWithConf([]string{tc.input}, hadoopconf.HadoopConf{}, func() (string, error) {
+			return "testuser", nil
+		})
 		if err != nil {
-			t.Fatalf("normalizePaths(%q): unexpected error: %v", tc.input, err)
+			t.Fatalf("normalizePathsWithConf(%q): unexpected error: %v", tc.input, err)
 		}
 		if len(paths) != 1 || paths[0] != tc.wantPath || nn != tc.wantNN {
-			t.Errorf("normalizePaths(%q) = (%v, %q), want ([%q], %q)",
+			t.Errorf("normalizePathsWithConf(%q) = (%v, %q), want ([%q], %q)",
 				tc.input, paths, nn, tc.wantPath, tc.wantNN)
 		}
 	}
