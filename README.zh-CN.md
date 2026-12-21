@@ -319,6 +319,7 @@ hdfs -conf /path/to/extra-site.xml count /tmp
 * 仅支持 `hdfs://` 目标；非 HDFS 协议（如 `s3a://`、`oss://`、`file://`）或缺少主机名的目标会直接报错。
 * 单条命令仅支持一个目标 nameservice；若参数解析到多个不同的 nameservice（包括与另一 `fs.defaultFS` 混用裸路径），将被拒绝。
 * 暂不支持高级 ViewFS 特性（`linkMerge`、`linkMergeSlash`、`linkNfly`、无 `linkFallback` 时的虚拟挂载根目录列举以及跨 nameservice 的 `mv`/`cp`）。
+* 对于 `viewfs://` 路径或 `fs.defaultFS` 为 `viewfs://` 时，暂不提供 Shell Tab 自动补全。
 
 ## 安装命令行客户端
 

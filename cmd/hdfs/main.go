@@ -635,9 +635,7 @@ func getClient(namenode string) (*hdfs.Client, error) {
 
 	cacheKey := namenode + "\x00" + globalOptionsKey()
 	if c := cachedClients[cacheKey]; c != nil {
-		if lastViewfsMountTable != "" {
-			clientMountTable[c] = lastViewfsMountTable
-		}
+		clientMountTable[c] = lastViewfsMountTable
 		return c, nil
 	}
 

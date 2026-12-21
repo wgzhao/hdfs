@@ -431,6 +431,8 @@ Limitations:
 * Higher-level ViewFS features (`linkMerge`, `linkMergeSlash`, `linkNfly`,
   virtual mount-point root listings without `linkFallback`, and
   cross-nameservice `mv`/`cp`) are not supported.
+* Shell tab completion is disabled for `viewfs://` paths and when
+  `fs.defaultFS` uses `viewfs://`.
 
 ## Installing the command-line client
 
