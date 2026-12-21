@@ -10,6 +10,7 @@
 [![Go version](https://img.shields.io/github/go-mod/go-version/wgzhao/hdfs)](go.mod)
 [![License](https://img.shields.io/github/license/wgzhao/hdfs)](LICENSE.txt)
 ![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-blue)
+[![Downloads](https://img.shields.io/github/downloads/wgzhao/hdfs/total)](https://github.com/wgzhao/hdfs/releases)
 
 [English](README.md) | 简体中文
 
