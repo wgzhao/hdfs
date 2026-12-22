@@ -75,12 +75,45 @@ jobs:
             tar -czf "$name.tar.gz" "$name"
           fi
 
+      - name: Install nFPM
+        if: matrix.goos == 'linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          NFPM_VERSION="v2.49.2"
+          NFPM_ARCHIVE="nfpm_${NFPM_VERSION#v}_Linux_x86_64.tar.gz"
+          TMPDIR="$(mktemp -d)"
+          trap 'rm -rf "${TMPDIR}"' EXIT
+          curl -fsSL "https://github.com/goreleaser/nfpm/releases/download/${NFPM_VERSION}/${NFPM_ARCHIVE}" -o "${TMPDIR}/${NFPM_ARCHIVE}"
+          curl -fsSL "https://github.com/goreleaser/nfpm/releases/download/${NFPM_VERSION}/checksums.txt" -o "${TMPDIR}/checksums.txt"
+          (cd "${TMPDIR}" && sha256sum -c --ignore-missing checksums.txt)
+          tar -C "${TMPDIR}" -xzf "${TMPDIR}/${NFPM_ARCHIVE}" nfpm
+          sudo install -m 0755 "${TMPDIR}/nfpm" /usr/local/bin/nfpm
+          nfpm --version
+
+      - name: Build deb and rpm packages
+        if: matrix.goos == 'linux'
+        env:
+          GOARCH: ${{ matrix.goarch }}
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          BIN_PATH="gohdfs-${TAG}-linux-${GOARCH}/hdfs"
+          GOARCH="${GOARCH}" VERSION="${VERSION}" BIN_PATH="${BIN_PATH}" \
+            nfpm package --config nfpm.yaml --packager deb --target .
+          GOARCH="${GOARCH}" VERSION="${VERSION}" BIN_PATH="${BIN_PATH}" \
+            nfpm package --config nfpm.yaml --packager rpm --target .
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gohdfs-${{ matrix.goos }}-${{ matrix.goarch }}
           path: |
             gohdfs-*.tar.gz
             gohdfs-*.zip
+            hdfs-go_*.deb
+            hdfs-go-*.rpm
 
   release:
     needs: build
@@ -133,3 +166,21 @@ jobs:
             dist/gohdfs-*.tar.gz
             dist/gohdfs-*.zip
             dist/gohdfs-*.sigstore.json
+            dist/hdfs-go_*.deb
+            dist/hdfs-go-*.rpm
+
+      - name: Upload packages to Gemfury
+        env:
+          FURY_TOKEN: ${{ secrets.FURY_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${FURY_TOKEN}" ]; then
+            echo "FURY_TOKEN not set; skipping Gemfury upload."
+            exit 0
+          fi
+          for pkg in dist/*.deb dist/*.rpm; do
+            curl --fail-with-body -sS \
+              -F "package=@${pkg}" \
+              "https://${FURY_TOKEN}@push.fury.io/xplore/"
+          done
