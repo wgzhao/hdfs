@@ -74,9 +74,9 @@ For complete documentation, check out the [Go reference][1].
 
 ### Command line
 
-Grab the archive for your platform from the
+Grab the archive or Linux package for your platform from the
 [releases page](https://github.com/wgzhao/hdfs/releases) (`.tar.gz` for Linux
-and macOS, `.zip` for Windows), or install with Go:
+and macOS, `.zip` for Windows, `.deb`/`.rpm` for Linux), or install with Go:
 
 ```bash
 go install github.com/colinmarc/hdfs/v2/cmd/hdfs@latest
@@ -442,7 +442,15 @@ Grab the archive for your platform from the
 [releases page](https://github.com/wgzhao/hdfs/releases) (`.tar.gz` for
 Linux and macOS, `.zip` for Windows) and unzip it wherever you like.
 
-Each archive is published with a Sigstore bundle (`.sigstore.json`). With
+On Linux, you can also install the `.deb` or `.rpm` package from the releases
+page (which installs `hdfs` to `/usr/bin/hdfs` and bash completion to
+`/usr/share/bash-completion/completions/hdfs`):
+
+    $ sudo apt install ./hdfs-go_*.deb      # Debian / Ubuntu
+    $ sudo dnf install ./hdfs-go-*.rpm      # RHEL / CentOS / Fedora
+
+Each archive and Linux package is published with a Sigstore bundle
+(`.sigstore.json`). With
 [cosign](https://docs.sigstore.dev/cosign/installation/) installed, verify a
 download before using it:
 

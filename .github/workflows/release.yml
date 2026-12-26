@@ -136,11 +136,11 @@ jobs:
         with:
           cosign-release: v3.1.6
 
-      - name: Sign release archives
+      - name: Sign release artifacts
         run: |
           set -euo pipefail
           shopt -s nullglob
-          for artifact in dist/gohdfs-*.tar.gz dist/gohdfs-*.zip; do
+          for artifact in dist/gohdfs-*.tar.gz dist/gohdfs-*.zip dist/hdfs-go_*.deb dist/hdfs-go-*.rpm; do
             cosign sign-blob --yes --bundle "${artifact}.sigstore.json" "$artifact"
           done
 
@@ -150,7 +150,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          for bundle in dist/gohdfs-*.sigstore.json; do
+          for bundle in dist/*.sigstore.json; do
             cosign verify-blob \
               --bundle "$bundle" \
               --certificate-identity-regexp 'https://github\.com/wgzhao/hdfs/\.github/workflows/release\.yml@refs/tags/.*' \
@@ -165,9 +165,9 @@ jobs:
           files: |
             dist/gohdfs-*.tar.gz
             dist/gohdfs-*.zip
-            dist/gohdfs-*.sigstore.json
             dist/hdfs-go_*.deb
             dist/hdfs-go-*.rpm
+            dist/*.sigstore.json
 
       - name: Upload packages to Gemfury
         env:

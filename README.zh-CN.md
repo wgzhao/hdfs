@@ -56,7 +56,7 @@ fmt.Println(string(buf))
 
 ### 命令行工具
 
-从 [Releases 页面](https://github.com/wgzhao/hdfs/releases) 下载对应平台的归档包（Linux 和 macOS 为 `.tar.gz`，Windows 为 `.zip`），或者使用 Go 直接安装：
+从 [Releases 页面](https://github.com/wgzhao/hdfs/releases) 下载对应平台的归档包或 Linux 安装包（Linux 和 macOS 为 `.tar.gz`，Windows 为 `.zip`，Linux 同时提供 `.deb`/`.rpm`），或者使用 Go 直接安装：
 
 ```bash
 go install github.com/colinmarc/hdfs/v2/cmd/hdfs@latest
@@ -326,7 +326,12 @@ hdfs -conf /path/to/extra-site.xml count /tmp
 
 从 [Releases 页面](https://github.com/wgzhao/hdfs/releases) 下载对应平台的归档包（Linux 和 macOS 为 `.tar.gz`，Windows 为 `.zip`），解压到任意位置即可使用。
 
-每个归档包都附带一个 Sigstore 签名包（`.sigstore.json`）。如果已安装 [cosign](https://docs.sigstore.dev/cosign/installation/)，可在运行前验证下载文件：
+在 Linux 上也可以直接安装 Releases 页面提供的 `.deb` 或 `.rpm` 包（会将 `hdfs` 安装到 `/usr/bin/hdfs`，并将 bash 补全脚本安装到 `/usr/share/bash-completion/completions/hdfs`）：
+
+    $ sudo apt install ./hdfs-go_*.deb      # Debian / Ubuntu
+    $ sudo dnf install ./hdfs-go-*.rpm      # RHEL / CentOS / Fedora
+
+每个归档包和 Linux 安装包都附带一个 Sigstore 签名包（`.sigstore.json`）。如果已安装 [cosign](https://docs.sigstore.dev/cosign/installation/)，可在运行前验证下载文件：
 
     $ cosign verify-blob \
         --bundle gohdfs-<version>-linux-amd64.tar.gz.sigstore.json \
