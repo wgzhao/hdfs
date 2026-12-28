@@ -125,7 +125,7 @@ func main() {
 
 `FileReader` 实现了 `io.Reader`、`io.ReaderAt`、`io.Seeker` 和 `io.Closer` 接口；`FileWriter` 带内部缓冲，写入完成后**必须**调用 `Close`。
 
-近期为与 `hadoop fs` 对齐并增强诊断能力而新增的 API 包括：`Client.OpenWithOptions`（支持 `SkipChecksum`）、`Client.CreateWithOptions`（覆盖写入、延迟持久化、权限设置）、`FileReader.ChecksumInfo`（`hdfs checksum` 使用的算法名称和序列化校验和）、`Client.CheckAccess`、`Client.Concat`、`Client.ChtimesPartial` 以及 `Client.Namenodes`。`ClientOptions.DatanodeReadTimeout` 用于限制读取等待下一个 DataNode 数据包的超时时间。纠删码（Erasure-coded）元数据可通过 `FileInfo.IsErasureCoded`、`FileInfo.ErasureCodingPolicy` 和 `FileInfo.StoragePolicyID` 查看；对其执行数据 I/O 会返回 `ErrErasureCoded`。
+近期为与 `hadoop fs` 对齐并增强诊断能力而新增的 API 包括：`Client.OpenWithOptions`（支持 `SkipChecksum`）、`Client.CreateWithOptions`（覆盖写入、延迟持久化、权限设置）、`FileReader.ChecksumInfo`（`hdfs checksum` 使用的算法名称和序列化校验和）、`Client.CheckAccess`、`Client.Concat`、`Client.ChtimesPartial`、`Client.Namenodes` 以及回收站 API（`Client.MoveToTrash`、`Client.Expunge`、`Client.NewTrashPolicy`、`Client.NewTrashPolicyFromConf` 与 `TrashPolicy`）。`ClientOptions.DatanodeReadTimeout` 用于限制读取等待下一个 DataNode 数据包的超时时间。纠删码（Erasure-coded）元数据可通过 `FileInfo.IsErasureCoded`、`FileInfo.ErasureCodingPolicy` 和 `FileInfo.StoragePolicyID` 查看；对其执行数据 I/O 会返回 `ErrErasureCoded`。
 
 同时还暴露了只读管理 RPC 接口：`Client.GetQuotaUsage`、`Client.GetErasureCodingPolicies`/`GetErasureCodingPolicy`/`GetErasureCodingCodecs`、`Client.ListEncryptionZones`、`Client.GetStoragePolicies`/`GetStoragePolicy`、`Client.GetDatanodeReport`、`Client.GetReplicatedBlockStats`、`Client.GetECBlockGroupStats`、`Client.SafeMode`、`Client.HAServiceState` 以及 `Client.SnapshotDiff`。
 
@@ -145,7 +145,7 @@ func main() {
 | 校验和、截断、`setrep`、`statfs` | 支持 | 支持 |
 | `hadoop fs` 参数与输出格式 | — | 支持（`-D`、`du`、`count`、`ls -e` 等） |
 | 纠删码（Erasure-coded）文件 | 仅元数据 | 仅元数据（I/O 时快速失败） |
-| 回收站（`.Trash/Current`、检查点、`expunge`） | — | 支持 |
+| 回收站（`.Trash/Current`、检查点、`expunge`） | 支持 | 支持 |
 | 只读管理命令 | 支持 | `dfsadmin`、`ec`、`crypto`、`storagepolicies`、`haadmin`、`snapshotDiff` |
 | 并发 `put`/`get`/`cp`（`-t`、`-q`） | — | 支持 |
 | 通配符展开、Bash 自动补全 | — | 支持 |
