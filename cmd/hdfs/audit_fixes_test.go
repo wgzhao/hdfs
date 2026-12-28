@@ -56,19 +56,6 @@ func TestHasGlob(t *testing.T) {
 	}
 }
 
-func TestParseCheckpointTimeWithSuffix(t *testing.T) {
-	for _, name := range []string{"261206140000", "261206140000-1", "261206140000-42", "2612061400"} {
-		if _, ok := parseCheckpointTime(name); !ok {
-			t.Errorf("parseCheckpointTime(%q) = false, want true", name)
-		}
-	}
-	for _, name := range []string{"Current", "not-a-timestamp", "261206140000-abc"} {
-		if _, ok := parseCheckpointTime(name); ok {
-			t.Errorf("parseCheckpointTime(%q) = true, want false", name)
-		}
-	}
-}
-
 func TestFormatPOSIXMode(t *testing.T) {
 	cases := []struct {
 		mode os.FileMode

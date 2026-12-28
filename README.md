@@ -153,8 +153,10 @@ Recent additions for `hadoop fs` parity and stronger diagnostics include
 `Client.OpenWithOptions` (`SkipChecksum`), `Client.CreateWithOptions`
 (overwrite, lazy persist, permissions), `FileReader.ChecksumInfo` (the
 algorithm name and serialized checksum used by `hdfs checksum`),
-`Client.CheckAccess`, `Client.Concat`, `Client.ChtimesPartial`, and
-`Client.Namenodes`. `ClientOptions.DatanodeReadTimeout` bounds how long a read
+`Client.CheckAccess`, `Client.Concat`, `Client.ChtimesPartial`,
+`Client.Namenodes`, and the trash API (`Client.MoveToTrash`,
+`Client.Expunge`, `Client.NewTrashPolicy`, `Client.NewTrashPolicyFromConf`,
+and `TrashPolicy`). `ClientOptions.DatanodeReadTimeout` bounds how long a read
 waits for the next datanode packet. Erasure-coded metadata is visible through
 `FileInfo.IsErasureCoded`, `FileInfo.ErasureCodingPolicy`, and
 `FileInfo.StoragePolicyID`; data I/O returns `ErrErasureCoded`.
@@ -183,7 +185,7 @@ Read-only admin RPCs are exposed too: `Client.GetQuotaUsage`,
 | Checksums, truncate, `setrep`, `statfs` | Yes | Yes |
 | `hadoop fs` flags and output formats | — | Yes (`-D`, `du`, `count`, `ls -e`, ...) |
 | Erasure-coded files | metadata only | metadata only (fail fast on I/O) |
-| Trash (`.Trash/Current`, checkpoints, `expunge`) | — | Yes |
+| Trash (`.Trash/Current`, checkpoints, `expunge`) | Yes | Yes |
 | Read-only admin commands | Yes | `dfsadmin`, `ec`, `crypto`, `storagepolicies`, `haadmin`, `snapshotDiff` |
 | Concurrent `put`/`get`/`cp` (`-t`, `-q`) | — | Yes |
 | Glob expansion, bash completion | — | Yes |
