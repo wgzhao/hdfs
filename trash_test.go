@@ -434,22 +434,24 @@ func TestTrashIntegrationMoveAndExpunge(t *testing.T) {
 	client := getClient(t)
 
 	testDir := "/_test/sdk_trash"
-	trashRoot := path.Join("/user", shortUserName(client.User()), ".Trash")
+	homeDir := "/_test/sdk_trash_home"
 
 	baleet(t, testDir)
-	baleet(t, trashRoot)
+	baleet(t, homeDir)
 	t.Cleanup(func() {
 		_ = client.RemoveAll(testDir)
-		_ = client.RemoveAll(trashRoot)
+		_ = client.RemoveAll(homeDir)
 	})
 
 	mkdirp(t, testDir)
+	mkdirp(t, homeDir)
 	filePath := path.Join(testDir, "sample.txt")
 	touch(t, filePath)
 
 	policy, err := client.NewTrashPolicy(TrashOptions{
 		Interval:          24 * time.Hour,
 		UseServerDefaults: false,
+		HomeDir:           homeDir,
 	})
 	require.NoError(t, err)
 	require.True(t, policy.Enabled())
