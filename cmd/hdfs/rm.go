@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+
+	"github.com/colinmarc/hdfs/v2"
 )
 
 type rmOptions struct {
@@ -22,7 +24,7 @@ func rm(paths []string, recursive bool, force bool, opts rmOptions) {
 		fatal(err)
 	}
 
-	var trash *trashPolicy
+	var trash *hdfs.TrashPolicy
 	if !opts.skipTrash {
 		// Hadoop consults the namenode's fs.trash.interval before moving
 		// anything to the trash, and fails rm when that RPC fails.
@@ -55,7 +57,7 @@ func rm(paths []string, recursive bool, force bool, opts rmOptions) {
 		}
 
 		if trash != nil {
-			moved, err := trash.moveToTrash(p)
+			moved, err := trash.MoveToTrash(p)
 			if err != nil {
 				fmt.Fprintln(os.Stderr, &os.PathError{"remove", p,
 					fmt.Errorf("%s. Consider using -skipTrash option", err)})

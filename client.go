@@ -154,6 +154,17 @@ type ClientOptions struct {
 	// HDFS_DELEGATION_TOKEN), the client will renew it automatically before
 	// it expires, as long as the client is kept open.
 	Token *Token
+	// TrashInterval is the client-side trash retention interval (equivalent to
+	// Hadoop's fs.trash.interval). When ClientOptionsFromConf is used, it is
+	// populated from fs.trash.interval. A zero or negative value disables
+	// client-side trash unless the namenode reports a non-zero
+	// ServerDefaults.TrashInterval.
+	TrashInterval time.Duration
+	// HomeDirPrefix is the HDFS user home directory prefix (equivalent to
+	// Hadoop's dfs.user.home.dir.prefix). When empty, it defaults to "/user".
+	// When ClientOptionsFromConf is used, it is populated from
+	// dfs.user.home.dir.prefix.
+	HomeDirPrefix string
 }
 
 // ClientOptionsFromConf attempts to load any relevant configuration options
@@ -241,6 +252,17 @@ func ClientOptionsFromConf(conf hadoopconf.HadoopConf) ClientOptions {
 		if millis, err := strconv.Atoi(timeout); err == nil && millis > 0 {
 			options.DatanodeReadTimeout = time.Duration(millis) * time.Millisecond
 		}
+	}
+
+	// fs.trash.interval is in minutes in Hadoop's configuration.
+	if interval := strings.TrimSpace(conf["fs.trash.interval"]); interval != "" {
+		if minutes, err := strconv.ParseFloat(interval, 64); err == nil && minutes > 0 {
+			options.TrashInterval = time.Duration(minutes * float64(time.Minute))
+		}
+	}
+
+	if prefix := strings.TrimSpace(conf["dfs.user.home.dir.prefix"]); prefix != "" {
+		options.HomeDirPrefix = prefix
 	}
 
 	return options
@@ -337,6 +359,16 @@ func normalizeUser(name string) string {
 		}
 	}
 
+	return name
+}
+
+// shortUserName extracts the short HDFS username used for home directories
+// (mirroring Hadoop's UserGroupInformation.getShortUserName): it strips any
+// Windows domain prefix as well as Kerberos instance (/host) and realm (@REALM).
+func shortUserName(name string) string {
+	name = normalizeUser(name)
+	name, _, _ = strings.Cut(name, "@")
+	name, _, _ = strings.Cut(name, "/")
 	return name
 }
 
